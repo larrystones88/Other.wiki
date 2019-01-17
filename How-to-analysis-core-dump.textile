@@ -1,0 +1,20 @@
+Step-by-step guide
+Extract the core dump from /var/log/cores using adb pull
+
+Go to platform directory /release/fs/devel and execute following commands. 
+
+Note: This should be the work area of the executable
+
+Execute command usr/bin/arm-cas-linux-gnueabi-gdb 
+
+Execute command set solib-absolute-prefix ~/AIVC_02/release/fs/devel (AIVC_02 should be replace by your platform folder name)
+
+Execute command set solib-search-path opt/conti/ 
+
+Execute command set solib-search-path opt/conti/
+
+Execute command file opt/conti/macchina/bin/AIVC_CommunicationServer (this is the application name corresponding to the core dump file)
+
+Execute command core-file /mnt/hgfs/AIVC/2K/core.gdbus (this is the core dump file extracted from the TCU)
+
+Execute command bt, this gives back trace(Call stack)
