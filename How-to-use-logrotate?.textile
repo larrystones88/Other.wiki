@@ -1,0 +1,42 @@
+通常我们会通过日志记录程序运行时各种信息，如有异常，则通过日志分析用户行为、记录运行轨迹、查找程序问题。但是，磁盘空间有限，为了节省空间和方便整理，可以将日志文件按时间或大小分成多份，删除时间久远的日志文件。
+
+这就是通常说的日志滚动 (log rotation)，在本文中，就简单介绍下 Linux 中的 logrotate 程序。
+logrotate 是默认安装的，一般会定时运行 logrotate，通常是每天一次；会通过 crontab 运行，也就是直接运行 /etc/cron.daily/logrotate 脚本。
+
+其中，CentOS 系统中的脚本内容如下。
+#!/bin/sh
+
+/usr/sbin/logrotate -s /var/lib/logrotate/logrotate.status /etc/logrotate.conf
+EXITVALUE=$?
+if [ $EXITVALUE != 0 ]; then
+    /usr/bin/logger -t logrotate "ALERT exited abnormally with [$EXITVALUE]"
+fi
+exit 0
+默认使用 /etc/logrotate.conf 文件，作为全局配置，而不同应用的具体配置则在 /etc/logrotate.d 目录下，通常以应用程序的名称命名，例如 nginx、mysql、syslog、yum 等配置。
+
+如下，是一个配置文件的具体内容。
+/var/log/nginx/*.log /var/log/tomcat/*log {   # 可以指定多个路径
+    daily                      # 日志轮询周期，weekly,monthly,yearly
+    rotate 30                  # 保存30天数据，超过的则删除
+    size +100M                 # 超过100M时分割，单位K,M,G，优先级高于daily
+    compress                   # 切割后压缩，也可以为nocompress
+    delaycompress              # 切割时对上次的日志文件进行压缩
+    dateext                    # 日志文件切割时添加日期后缀
+    missingok                  # 如果没有日志文件也不报错
+    notifempty                 # 日志为空时不进行切换，默认为ifempty
+    create 640 nginx nginx     # 使用该模式创建日志文件
+    sharedscripts              # 所有的文件切割之后只执行一次下面脚本
+    postrotate
+        if [ -f /var/run/nginx.pid ]; then
+            kill -USR1 `cat /var/run/nginx.pid`
+        fi
+    endscript
+}
+----- 可直接手动执行
+$ logrotate --force /etc/logrotate.d/nginx
+
+----- 显示详细的信息；而且--debug/-d实际上不会操作具体文件(Dry Run)
+$ logrotate --debug --verbose --force /etc/logrotate.d/nginx
+首先，介绍下在 Linux 系统中是如何处理文件的。
+
+进程每打开一个文件，系统会分配一个新的文件描述符给这个文件；这个文件描述符中保存了文件的状态信息、当前文件位置以及文件的 inode 信息。对文件的操作是通过文件描述符完成，所以文件路径发生改变不会影响文件操作。
